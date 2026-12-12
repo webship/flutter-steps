@@ -445,6 +445,10 @@ builds and when it changes, the frames after each input, where the keyboard focu
 The steps were written from that, and are proven on Flutter 3.50.1, built for JavaScript (CanvasKit) and for
 WebAssembly (skwasm), in English, with Chromium.
 
+## Sponsor
+
+Webship-js, its step packs, Webship Workspace and its plugins are free and open source. If they help your team, please [sponsor Webship](https://webship.co/sponsor). Sponsorship keeps them working with every new release of the platforms they test.
+
 ## License
 
 MIT (see `LICENSE`).
