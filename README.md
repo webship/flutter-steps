@@ -2,6 +2,10 @@
 
 # flutter-steps
 
+<!-- links:start -->
+**Links:** [npm](https://www.npmjs.com/package/@webship-js/flutter-steps) · [GitHub](https://github.com/webship/flutter-steps) · [Issues](https://github.com/webship/flutter-steps/issues) · [Releases](https://github.com/webship/flutter-steps/releases) · [Docs](https://webship.co/docs/webship-js/2.0.x/flutter-step-definitions) · [Webship-js](https://webship.co/docs/webship-js/2.0.x)
+<!-- links:end -->
+
 Cucumber step definitions for Flutter web apps, for [webship-js](https://webship.co/docs/webship-js/2.0.x), a BDD
 browser automation harness built on Playwright and Cucumber-js.
 
@@ -192,8 +196,12 @@ samples' sliders and switches have no name of their own), and the page elements 
 ## Install
 
 ```bash
-npm install --save-dev @webship-js/flutter-steps
+npm install --save-dev webship-js @webship-js/flutter-steps
 ```
+
+Then add its steps to `cucumber.js`, after those of webship-js, as in [From nothing to a green run](#from-nothing-to-a-green-run).
+
+In the [Webship Workspace](https://webship.co/docs/webship-workspace/1.0.x) (container-based, DDEV by default), the [`@webship.co/workspace-flutter`](https://webship.co/docs/webship-workspace/1.0.x/plugins/flutter) plugin builds a site and wires this pack into its tests: see [its Install section](https://github.com/webship/workspace-flutter#install).
 
 ## Quick start
 
@@ -228,6 +236,10 @@ Feature: Signing in
 ```
 
 Run `npx cucumber-js --dry-run` once: it reports any undefined or ambiguous step before a browser opens.
+
+## Users and roles
+
+None: the sites this covers have no sign-in, so no account is needed.
 
 ## Test users
 

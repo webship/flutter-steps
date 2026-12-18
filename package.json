@@ -1,6 +1,6 @@
 {
   "name": "@webship-js/flutter-steps",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Cucumber step definitions for Flutter web apps, a plugin for webship-js (Playwright and Cucumber): a built app tested as a person gets it in a browser, through the accessibility tree Flutter builds for screen readers (roles, names and the identifiers the app gives its widgets), with real pointer and keyboard input, each step waiting on the app's own frames, never on a fixed time; a widget left out of that tree is reported as an accessibility finding of the app.",
   "main": "tests/step-definitions/flutter-helpers.js",
   "files": [
