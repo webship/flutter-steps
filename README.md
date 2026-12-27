@@ -105,6 +105,8 @@ module.exports = {
       javascript: { mode: 'warn', levels: ['error'] },
       // The waits webship-js adds around each page, scenario and step (milliseconds).
       minWaitTime: { page: 3000, before_scenario: 0, after_scenario: 0, before_step: 0, after_step: 0 },
+      // How long the steps wait (milliseconds, webship-js's waitBudget): lookup, step and page.
+      timeouts: { lookup: 5000, step: 10000, page: 30000 },
     },
   },
 };
@@ -291,8 +293,8 @@ elements that an app drawn on a canvas does not have: use this pack's steps for 
   it. The page side of the pack, put in before the app's scripts, watches the frames the app asks the browser for:
   after an action, a step waits for at least one frame, then for two quiet ones (no frame asked for, nothing changed
   in the tree), or for 100 milliseconds of nothing at all.
-- **Then steps wait for what they expect**, up to the step's budget (`minWaitTime.page`, at least 10 seconds),
-  looking every 50 milliseconds from Node.js: an endless animation cannot hold a step up, and a step that looks too
+- **Then steps wait for what they expect**, up to the step's budget (webship-js's step length, `worldParameters.timeouts.step`, 10 seconds; `WEBSHIP_WAIT_STEP` or `COMPONENT_WAIT_MS` changes it; the pack needs webship-js 2.0.23 or later),
+  looking from Node.js (webship-js's readUntil): an endless animation cannot hold a step up, and a step that looks too
   early does not fail.
 - **"Until I see" means on the screen.** A list keeps the rows near the screen in the tree too. `When I scroll the
   app until I see "Item 25"` scrolls until the row's box is inside the window and inside the areas it scrolls in,

@@ -21,7 +21,7 @@
 const webship = require('webship-js/tests/step-definitions/webship');
 const { appProbe } = require('./flutter-probe');
 
-const { friendly, failure, onNewPage } = webship;
+const { friendly, failure, onNewPage, waitBudget, readUntil } = webship;
 
 /** The page side as a script: it installs `window.__webshipApp`. */
 const PROBE = `(${appProbe.toString()})();`;
@@ -35,21 +35,21 @@ if (typeof onNewPage === 'function') {
 }
 
 /**
- * The per-assertion wait budget: `minWaitTime.page` from cucumber.js, at least 10 seconds. Kept below
- * webship-js's 45 second step timeout. COMPONENT_WAIT_MS sets it outright (the run of the assertions
+ * The per-assertion wait budget: webship-js's step length, `waitBudget(world, 'step')`
+ * (WEBSHIP_WAIT_STEP, then worldParameters.timeouts.step of cucumber.js, 10 seconds), which webship-js
+ * keeps below its 45 second step timeout. COMPONENT_WAIT_MS sets it outright (the run of the assertions
  * that must fail uses a short one: each of them waits its whole budget).
  */
 function budget(world) {
   const fixed = Number(process.env.COMPONENT_WAIT_MS);
-  if (Number.isFinite(fixed) && fixed > 0) return Math.min(fixed, 40000);
-  const page = world && world.minWaitTime && world.minWaitTime.page;
-  return Math.min(Math.max(page || 0, 10000), 40000);
+  if (Number.isFinite(fixed) && fixed > 0) return fixed;
+  return waitBudget(world, 'step');
 }
 
-/** How long a step waits for the app to settle after its action before it goes on (5 seconds at
- * most): what comes next waits for what it expects anyway. */
+/** How long a step waits for the app to settle after its action before it goes on (webship-js's
+ * lookup length at most): what comes next waits for what it expects anyway. */
 function settleBudget(world) {
-  return Math.min(budget(world), 5000);
+  return Math.min(budget(world), waitBudget(world, 'lookup'));
 }
 
 /** White space collapsed, typographic quotes made plain: the way the page side compares texts. */
@@ -78,8 +78,6 @@ function excerpt(text, max) {
   return clean.length > limit ? `${clean.slice(0, limit)}…` : clean;
 }
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
 /** Put the probe into the current page when it is not there yet (a page opened before this pack was
  * loaded). It counts the app's frames only from then on. */
 async function ensureProbe(world) {
@@ -101,15 +99,14 @@ async function call(world, name, ...args) {
 }
 
 /**
- * Look at the page every 50 ms, from Node (a timer in the page would be counted by webship-js as
- * pending work), until `probe` returns a value with `done: true` or the time is up. The probe runs in
- * the page with `lib` (the page side's library) and `arg`. Returns the last value it gave.
+ * Look at the page from Node (a timer in the page would be counted by webship-js as pending work),
+ * with webship-js's readUntil, until `probe` returns a value with `done: true` or the time is up. The
+ * probe runs in the page with `lib` (the page side's library) and `arg`. Returns the last value it gave.
  */
 async function poll(world, probe, arg, timeout) {
-  const deadline = Date.now() + timeout;
   const source = probe.toString();
   let last = { done: false };
-  for (;;) {
+  const read = async () => {
     let value;
     try {
       value = await world.page.evaluate(([src, a]) => {
@@ -123,10 +120,10 @@ async function poll(world, probe, arg, timeout) {
     }
     if (value && value.missing) await ensureProbe(world);
     else if (value) last = value;
-    if (value && value.done) return value;
-    if (Date.now() + 50 >= deadline) return last;
-    await sleep(50);
-  }
+    return value;
+  };
+  const value = await readUntil(world, read, (v) => !!(v && v.done), timeout);
+  return value && value.done ? value : last;
 }
 
 /** Wait until the app has settled: no frame scheduled and nothing changed for two frames, at least
@@ -171,8 +168,9 @@ async function handleOf(world, ref) {
 /** Bring an element into the viewport the way a person does: the mouse wheel over the scrolling area
  * it is in, a step at a time, until its whole box shows. */
 async function scrollTo(world, ref) {
-  const deadline = Date.now() + budget(world);
-  for (let i = 0; i < 60 && Date.now() < deadline; i += 1) {
+  // One turn of the wheel at a time, read again with webship-js's readUntil (within the step length)
+  // until the element shows whole, is gone, or the list moves no further.
+  const turn = async () => {
     const where = await world.page.evaluate((r) => {
       const lib = window.__webshipApp.lib;
       const el = lib.deref(r);
@@ -182,9 +180,11 @@ async function scrollTo(world, ref) {
       const area = lib.scrollable(Math.min(Math.max(b.x + b.width / 2, 1), innerWidth - 1), Math.min(Math.max(b.y + b.height / 2, 1), innerHeight - 1));
       return { done: false, area, below: b.y + b.height > (area ? area.y + area.h : innerHeight), right: b.x + b.width > (area ? area.x + area.w : innerWidth) };
     }, ref);
-    if (!where) return false;
-    if (where.done) return true;
-    const area = where.area || { x: 0, y: 0, w: 1280, h: 800, vertical: true };
+    if (!where) return { end: true };
+    if (where.done) return { done: true };
+    // No scrolling area found: the window itself, as large as the page shows it.
+    const view = world.page.viewportSize() || await world.page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+    const area = where.area || { x: 0, y: 0, w: view.width, h: view.height, vertical: true };
     const before = await call(world, 'signature');
     await world.page.mouse.move(area.x + area.w / 2, area.y + area.h / 2);
     const step = Math.max(Math.round((area.vertical ? area.h : area.w) * 0.6), 100);
@@ -192,8 +192,9 @@ async function scrollTo(world, ref) {
     else await world.page.mouse.wheel(where.right ? step : -step, 0);
     await settle(world);
     // The list did not move: it goes no further that way.
-    if (await call(world, 'signature') === before) break;
-  }
+    return { end: await call(world, 'signature') === before };
+  };
+  await readUntil(world, turn, (t) => !!(t && (t.done || t.end)), budget(world));
   return call(world, 'inViewport', ref);
 }
 
@@ -247,7 +248,6 @@ module.exports = {
   norm,
   listed,
   excerpt,
-  sleep,
   ensureProbe,
   call,
   poll,
