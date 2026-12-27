@@ -101,7 +101,7 @@ When(/^(?:I |we )?(enter|type) "([^"]*)" in the app's "([^"]*)" field$/, async f
     const kept = await h.poll(this, (lib, a) => {
       const s = lib.describe(a.ref);
       return { done: s.exists && lib.norm(s.value) === lib.norm(a.text), value: s.value };
-    }, { ref, text }, Math.min(h.budget(this), 2000));
+    }, { ref, text }, h.settleBudget(this));
     if (kept.done) return;
     if (attempt === 1) {
       if (!focus.own && focus.done) {

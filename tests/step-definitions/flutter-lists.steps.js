@@ -9,6 +9,7 @@
 
 const { When, Then } = require('@cucumber/cucumber');
 const h = require('./flutter-helpers');
+const { readUntil, waitBudget } = require('webship-js/tests/step-definitions/webship');
 
 /**
  * Scroll the app with the mouse wheel until a text (its start), or a control of a kind by its name,
@@ -24,7 +25,6 @@ const h = require('./flutter-helpers');
 When(/^(?:I |we )?scroll the app until I see (?:the "([^"]*)" (button|link|heading|tab|checkbox|radio button|switch|text field|image|menu item|slider)|"([^"]*)")$/, async function (name, kind, plain) {
   await h.ensureTree(this);
   const text = kind ? name : plain;
-  const deadline = Date.now() + h.budget(this) * 3;
   const seen = async () => {
     const found = await h.call(this, 'locateText', text, kind || null);
     if (found.visible) return true;
@@ -34,7 +34,9 @@ When(/^(?:I |we )?scroll the app until I see (?:the "([^"]*)" (button|link|headi
   // Every scrolling area shown moves a step in turn (two columns of a page side by side), down to its
   // end, then up to its start, until the text shows or every area has been through.
   const areas = (await h.call(this, 'scrollables')).map((a) => ({ ...a, direction: 1, done: false }));
-  while (Date.now() < deadline && areas.some((a) => !a.done)) {
+  // One round moves each area a step; webship-js's readUntil runs rounds (within the page length)
+  // until the text shows or every area has been through.
+  const round = async () => {
     for (const area of areas.filter((a) => !a.done)) {
       const before = await h.call(this, 'signature', area.ref);
       await this.page.mouse.move(area.x + area.w / 2, area.y + area.h / 2);
@@ -42,14 +44,17 @@ When(/^(?:I |we )?scroll the app until I see (?:the "([^"]*)" (button|link|headi
       if (area.vertical) await this.page.mouse.wheel(0, area.direction * step);
       else await this.page.mouse.wheel(area.direction * step, 0);
       await h.settle(this);
-      if (await seen()) return;
+      if (await seen()) return { seen: true };
       // The area did not move: it is at its end this way; up it goes, then it is done.
       if (await h.call(this, 'signature', area.ref) === before) {
         if (area.direction === 1) area.direction = -1;
         else area.done = true;
       }
     }
-  }
+    return { seen: false, through: areas.every((a) => a.done) };
+  };
+  const last = await readUntil(this, round, (r) => !!(r && (r.seen || r.through)), waitBudget(this, 'page'));
+  if (last && last.seen) return;
   const texts = await h.call(this, 'texts');
   throw h.failure(this.page, `Expected to see ${kind ? `the ${kind} "${text}"` : `"${text}"`} in the app after scrolling, but it never showed.`, {
     found: `the texts on the screen: ${h.listed(texts, 20)}`,

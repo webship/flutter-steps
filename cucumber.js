@@ -75,6 +75,10 @@ module.exports = {
       // The waits webship-js adds around each page, scenario and step (milliseconds). The steps of
       // this pack wait on the app's own frames and its accessibility tree, at least 10 seconds each
       // (`page` raises it).
+      // The wait lengths of webship-js's waitBudget(), in milliseconds: lookup (the app settling after an action),
+      // step (an assertion) and page (scrolling the app until a text shows). WEBSHIP_WAIT_<KIND> changes one;
+      // COMPONENT_WAIT_MS sets the assertions' length outright.
+      timeouts: { lookup: 5000, step: 10000, page: 30000 },
       minWaitTime: {
         page: 3000,
         before_scenario: 0,
